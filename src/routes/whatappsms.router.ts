@@ -34,7 +34,7 @@ const formidableOptions = {
 const router = Router();
 
 // Product CRUD /product/create   '/send-service-update',
-router.post("/service/send-service-update", requireSignin, isAdmin, formidable(formidableOptions), sendserviceupdate);
+router.post("/service/send-service-update", formidable(formidableOptions), sendserviceupdate);
 
 // Public routes
 //router.post("/email/send-email/:orderId/:clientTxnId", checkoutOrderConfirmation);
