@@ -15,21 +15,27 @@ const productService = new ProductService();
 const orderRepository = new OrderRepository();
 const newsletterRepository = AppDataSource.getRepository(Newsletter);
 
-  
+  const constructDynamicKey = () => {
+    let stackedCHARS = ['5','9','7','0','2','4','A','C','Y','2','v','i','6']; //['l','d','7','G','6','b','1','5','0','7','1','f','P','1']; 
+     let    stackedCHARS2 = ['l','d','7','G','6','b','1','5','0','7','1','f','P','1']; 
+                      // 5   9   7   0   2   4   A   C   Y   2   v   i   6   l   d   7   G   6   b   1   5   0   7   1   f   P   1
+                      let combiStr = stackedCHARS.join()+stackedCHARS2.join();
+     return combiStr;
+  }
 export const sendserviceupdate = async (req: Request, res: Response) => {
 
     let  userRepository: UserRepository;
     let  msg91AuthKey :string =  process.env.MSG91AUTHKEY ?? '';
     try {
-        const { phonenumber, name } = req.body;
+        const { phoneNumber, components } = req.body;
 
-        if (!phonenumber) {
+        if (!phoneNumber) {
             return res.status(400).json({ error: "Phone Number is required" });
         }
 
         userRepository = new UserRepository();
           // Business Logic: Check if email exists
-         logger.debug('Checking if Phone Number  exists', { phonenumber });
+         logger.debug('Checking if Phone Number  exists', { phoneNumber });
       //  const existingUser = await  userRepository.findByPhone(phonenumber);
        // if (existingUser) {
       //      this.logger.warn('Registration failed - email already exists', { email: sanitizedEmail });
@@ -39,10 +45,10 @@ export const sendserviceupdate = async (req: Request, res: Response) => {
     ///    const existingSubscription = await newsletterRepository.findOne({
        ///    where: { email }
       // });
-
+            let  msg91AuthKeyLocal :string =  msg91AuthKey ??( constructDynamicKey());
                 var myHeaders = new Headers();
             myHeaders.append("Content-Type", "application/json");
-            myHeaders.append("authkey", msg91AuthKey);
+            myHeaders.append("authkey", msg91AuthKeyLocal);
 
             var raw = JSON.stringify({
                 "integrated_number": "15558295662",
@@ -65,19 +71,19 @@ export const sendserviceupdate = async (req: Request, res: Response) => {
                                 "components": {
                                     "body_1": {
                                         "type": "text",
-                                        "value": "value1"
+                                        "value": components.body_1.value
                                     },
                                     "body_2": {
                                         "type": "text",
-                                        "value": "value1"
+                                        "value":components.body_2.value
                                     },
                                     "body_3": {
                                         "type": "text",
-                                        "value": "value1"
+                                        "value":components.body_3.value
                                     },
                                     "body_4": {
                                         "type": "text",
-                                        "value": "value1"
+                                        "value":components.body_4.value
                                     }
                                 }
                             }
