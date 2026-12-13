@@ -27,6 +27,11 @@ import nodemailer from  'nodemailer' ;
 import { Pool } from 'pg';
 import { create } from 'xmlbuilder2';
 import { handleVyaparWebhook, RawBodyRequest } from './webhook/vyaparWebhook';
+// WHATSAPP WEB JS code included 
+// HIGH RISK of SERVER START UP FAILURE 
+// CAN MOVE this to a WORKER THREAD LATER 
+
+import { whatsappService } from './services/whatsappweb.service.js';
 
 dotenv.config();
 const app = express();
@@ -64,6 +69,12 @@ async function startServer() {
                 port,
                 environment: process.env.NODE_ENV || 'development'
             });
+            logger.info(`🚀 BREVO_SENDER_EMAIL ${process.env.BREVO_SENDER_EMAIL}`, {
+                port,
+                BREVO_SENDER_EMAIL: process.env.BREVO_SENDER_EMAIL
+            });
+              // Initialize WhatsApp ONCE in the background when server boots
+             whatsappService.initialize();
             startTimer(); // Log startup duration
         });
 
@@ -72,6 +83,14 @@ async function startServer() {
         process.exit(1); // Exit if database fails
     }
 }
+// Cleanly close WhatsApp Puppeteer when server restarts/stops
+const shutdown = async () => {
+  await whatsappService.destroy();
+  process.exit(0);
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 // Initialize database connection for Vercel
 let dbInitialized = false;

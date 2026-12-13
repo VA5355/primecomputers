@@ -7,6 +7,9 @@ import {
 import {
    sendserviceupdate  
 } from "../controllers/serviceticket.controller.js";
+import {
+   sendserviceupdate  as sendservicewhatsappweb
+} from "../controllers/whatsappweb.controller.js";
 //import { requireSignin, isAdmin } from "../middlewares/auth.middleware.js";
 
 import { requireSignin, isAuth, isAdmin } from "../middlewares/auth.middleware.js";
@@ -35,6 +38,7 @@ const router = Router();
 
 // Product CRUD /product/create   '/send-service-update',
 router.post("/service/send-service-update", formidable(formidableOptions), sendserviceupdate);
+router.post("/service/send-service-update-whatsappweb", formidable(formidableOptions), sendservicewhatsappweb);
 
 // Public routes
 //router.post("/email/send-email/:orderId/:clientTxnId", checkoutOrderConfirmation);
