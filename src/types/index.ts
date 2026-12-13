@@ -93,3 +93,58 @@ export interface CreateCategoryDto {
     name: string;
     slug: string;
 }
+
+
+
+export  interface ParsedFormidableFile {
+    filepath: string;
+    originalFilename: string | null;
+    mimetype: string | null;
+    size: number;
+}
+
+export interface ProductUploadFiles {
+    photo?: ParsedFormidableFile | ParsedFormidableFile[];
+}
+
+export interface ProductUploadFields {
+    name?: string | string[];
+    description?: string | string[];
+    price?: string | string[];
+    category?: string | string[];
+    quantity?: string | string[];
+    shipping?: string | string[];
+}
+// 1. Define a compatibility type for different Formidable versions.
+
+export interface FormidableFileCompat {
+    filepath?: string;
+    originalFilename?: string | null;
+    mimetype?: string | null;
+
+    // Older Formidable properties.
+    path?: string;
+    name?: string | null;
+    type?: string | null;
+
+    size: number;
+}
+// --- Interfaces ---
+
+
+export type NotificationChannel = 'whatsapp' | 'email' | 'sms';
+
+
+export interface ServiceUpdateRequestBody {
+  customerName: string;
+  phone?: string;
+  email?: string;
+  message: string;
+  channel: NotificationChannel;
+}
+
+
+export interface UploadedFileMeta {
+  name: string;
+  url: string;
+}
