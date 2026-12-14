@@ -9,25 +9,27 @@ class WhatsAppService {
   private client: Client;
   private isReady: boolean = false;
   private latestQr: string | null = null;
+  private initError: string | null = null;
+  private isInitializing: boolean = false;
 
   constructor() {
     const clientOptions: ClientOptions = {
       authStrategy: new LocalAuth({ clientId: 'service-ticket-bot' }),
-    //   puppeteer: {
-    //     headless: true,
-    //     args: ['--no-sandbox', '--disable-setuid-sandbox'],
-    //   },
-        puppeteer: {
-          headless: true,
-          args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-gpu',
-            '--no-zygote',
-            '--single-process'
-          ],
-        }
+      puppeteer: {
+        headless: true,
+        // Use system Chromium if installed via apt/Dockerfile, otherwise Puppeteer's bundled browser
+        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-accelerated-2d-canvas',
+          '--no-first-run',
+          '--no-zygote',
+          '--single-process',
+          '--disable-gpu',
+        ],
+      },
     };
 
     this.client = new WhatsAppClient(clientOptions);
@@ -38,46 +40,59 @@ class WhatsAppService {
     this.client.on('qr', (qr: string) => {
       this.latestQr = qr;
       this.isReady = false;
-      logger.info('New QR code generated. Scan it to authenticate:');
+      this.initError = null;
+      logger.info('New QR code generated!');
       qrcode.generate(qr, { small: true });
     });
 
     this.client.on('authenticated', () => {
       this.latestQr = null;
+      this.initError = null;
       logger.info('WhatsApp client authenticated successfully.');
     });
 
     this.client.on('auth_failure', (msg: string) => {
       this.isReady = false;
-      logger.error(`WhatsApp authentication failed: ${msg}`);
+      this.initError = `Auth failure: ${msg}`;
+      logger.error(this.initError);
     });
 
     this.client.on('ready', () => {
       this.isReady = true;
       this.latestQr = null;
-      logger.info('WhatsApp client is READY to send messages!');
+      this.initError = null;
+      logger.info('WhatsApp client is READY!');
     });
 
     this.client.on('disconnected', (reason: string) => {
       this.isReady = false;
-      logger.warn(`WhatsApp client disconnected: ${reason}`);
+      this.initError = `Disconnected: ${reason}`;
+      logger.warn(this.initError);
     });
   }
 
   // Call this ONCE when your Express app starts
   public async initialize(): Promise<void> {
+    if (this.isInitializing || this.isReady) return;
+    this.isInitializing = true;
+    this.initError = null;
+
     try {
       logger.info('Starting WhatsApp client...');
       await this.client.initialize();
-    } catch (error) {
+    } catch (error: any) {
+      this.initError = error?.message || 'Unknown Puppeteer initialization error';
       logger.error('Failed to initialize WhatsApp client', error as Error);
+    } finally {
+      this.isInitializing = false;
     }
   }
 
   public getStatus() {
     return {
       isReady: this.isReady,
-      qrCode: this.latestQr, // Can be sent to an admin frontend if needed
+      qrCode: this.latestQr,
+      error: this.initError, // Exposes exact Render/Chromium crash reason
     };
   }
 
