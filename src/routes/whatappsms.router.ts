@@ -45,6 +45,10 @@ router.get('/whatsapp/status', (req, res) => {
   const status = whatsappService.getStatus();
   res.json(status); // Returns { isReady: boolean, qrCode: string | null }
 });
+router.post('/whatsapp/logout', async (req, res) => {
+  await whatsappService.logout();
+  res.status(200).json({ success: true, message: 'Logged out successfully' });
+});
 router.get("/whatsapp/qr", getWhatsAppQrPage);
 
 // Public routes

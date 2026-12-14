@@ -7,6 +7,7 @@ import makeWASocket, {
 import { Boom } from '@hapi/boom';
 import qrcode from 'qrcode-terminal';
 import pino from 'pino';
+import fs from 'fs';
 import { Logger } from '../utils/logger.js';
 
 const logger = new Logger('WhatsAppService');
@@ -92,6 +93,30 @@ class WhatsAppService {
       qrCode: this.latestQr,
       error: this.initError,
     };
+  }
+  // Add inside WhatsAppService class:
+  public async logout(): Promise<void> {
+    try {
+      if (this.sock) {
+        await this.sock.logout();
+        this.sock.end(undefined);
+        this.sock = null;
+      }
+    } catch (err) {
+      logger.warn('Socket logout cleanup warning:', err as Error);
+    } finally {
+      this.isReady = false;
+      this.latestQr = null;
+      this.isInitializing = false;
+
+      // Delete saved auth folder so a new QR code is generated
+      if (fs.existsSync('./.baileys_auth')) {
+        fs.rmSync('./.baileys_auth', { recursive: true, force: true });
+      }
+
+      // Re-initialize to prepare fresh QR code for next login
+      setTimeout(() => this.initialize(), 1000);
+    }
   }
 
   public async sendMessage(phoneNumber: string, text: string) {
