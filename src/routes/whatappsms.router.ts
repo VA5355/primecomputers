@@ -39,8 +39,8 @@ const formidableOptions = {
 const router = Router();
 
 // Product CRUD /product/create   '/send-service-update',
-router.post("/service/send-service-update", formidable(formidableOptions), sendserviceupdate);
-router.post("/service/send-service-update-whatsappweb", formidable(formidableOptions), sendservicewhatsappweb);
+router.post("/service/send-service-update", /* formidable(formidableOptions),*/ sendserviceupdate);
+router.post("/service/send-service-update-whatsappweb",/* formidable(formidableOptions),*/ sendservicewhatsappweb);
 router.get('/whatsapp/status', (req, res) => {
   const status = whatsappService.getStatus();
   res.json(status); // Returns { isReady: boolean, qrCode: string | null }

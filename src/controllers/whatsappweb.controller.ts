@@ -14,7 +14,7 @@ const newsletterRepository = AppDataSource.getRepository(Newsletter);
 
 export const sendserviceupdate = async (req: Request, res: Response) => {
   try {
-    const { phoneNumber, message, components } = req.body;
+    const { phoneNumber,  components } = req.body;
 
     if (!phoneNumber) {
       return res.status(400).json({ error: "Phone Number is required" });
