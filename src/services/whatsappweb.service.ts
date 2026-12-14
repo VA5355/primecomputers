@@ -1,90 +1,88 @@
-import pkg, { Client, ClientOptions, Message } from 'whatsapp-web.js';
+import makeWASocket, {
+  DisconnectReason,
+  useMultiFileAuthState,
+  WASocket,
+  fetchLatestBaileysVersion,
+} from '@whiskeysockets/baileys';
+import { Boom } from '@hapi/boom';
 import qrcode from 'qrcode-terminal';
+import pino from 'pino';
 import { Logger } from '../utils/logger.js';
 
-const { Client: WhatsAppClient, LocalAuth } = pkg;
 const logger = new Logger('WhatsAppService');
 
 class WhatsAppService {
-  private client: Client;
+  private sock: WASocket | null = null;
   private isReady: boolean = false;
   private latestQr: string | null = null;
   private initError: string | null = null;
   private isInitializing: boolean = false;
 
-  constructor() {
-    const clientOptions: ClientOptions = {
-      authStrategy: new LocalAuth({ clientId: 'service-ticket-bot' }),
-      puppeteer: {
-        headless: true,
-        // Use system Chromium if installed via apt/Dockerfile, otherwise Puppeteer's bundled browser
-        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--disable-accelerated-2d-canvas',
-          '--no-first-run',
-          '--no-zygote',
-          '--single-process',
-          '--disable-gpu',
-        ],
-      },
-    };
-
-    this.client = new WhatsAppClient(clientOptions);
-    this.registerEvents();
-  }
-
-  private registerEvents(): void {
-    this.client.on('qr', (qr: string) => {
-      this.latestQr = qr;
-      this.isReady = false;
-      this.initError = null;
-      logger.info('New QR code generated!');
-      qrcode.generate(qr, { small: true });
-    });
-
-    this.client.on('authenticated', () => {
-      this.latestQr = null;
-      this.initError = null;
-      logger.info('WhatsApp client authenticated successfully.');
-    });
-
-    this.client.on('auth_failure', (msg: string) => {
-      this.isReady = false;
-      this.initError = `Auth failure: ${msg}`;
-      logger.error(this.initError);
-    });
-
-    this.client.on('ready', () => {
-      this.isReady = true;
-      this.latestQr = null;
-      this.initError = null;
-      logger.info('WhatsApp client is READY!');
-    });
-
-    this.client.on('disconnected', (reason: string) => {
-      this.isReady = false;
-      this.initError = `Disconnected: ${reason}`;
-      logger.warn(this.initError);
-    });
-  }
-
-  // Call this ONCE when your Express app starts
   public async initialize(): Promise<void> {
     if (this.isInitializing || this.isReady) return;
     this.isInitializing = true;
     this.initError = null;
 
     try {
-      logger.info('Starting WhatsApp client...');
-      await this.client.initialize();
+      logger.info('Starting browserless WhatsApp WebSocket client...');
+
+      // Stores session keys locally (same concept as LocalAuth)
+      const { state, saveCreds } = await useMultiFileAuthState('./.baileys_auth');
+      const { version } = await fetchLatestBaileysVersion();
+
+      this.sock = makeWASocket({
+        version,
+        auth: state,
+        printQRInTerminal: false,
+        logger: pino({ level: 'silent' }) as any, // Suppress verbose Baileys internal logs
+        browser: ['PrimeBackend', 'Windows', '10.0'],
+      });
+
+      // Save updated credentials whenever WhatsApp refreshes keys
+      this.sock.ev.on('creds.update', saveCreds);
+
+      // Connection & QR lifecycle events
+      this.sock.ev.on('connection.update', (update) => {
+        const { connection, lastDisconnect, qr } = update;
+
+        if (qr) {
+          this.latestQr = qr;
+          this.isReady = false;
+          this.initError = null;
+          logger.info('New QR code generated via WebSocket!');
+          qrcode.generate(qr, { small: true });
+        }
+
+        if (connection === 'open') {
+          this.isReady = true;
+          this.latestQr = null;
+          this.initError = null;
+          this.isInitializing = false;
+          logger.info('WhatsApp WebSocket client is READY!');
+        }
+
+        if (connection === 'close') {
+          this.isReady = false;
+          this.isInitializing = false;
+
+          const statusCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
+          const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+
+          this.initError = `Connection closed (code: ${statusCode})`;
+          logger.warn(`${this.initError}. Reconnecting: ${shouldReconnect}`);
+
+          if (shouldReconnect) {
+            setTimeout(() => this.initialize(), 3000);
+          } else {
+            this.latestQr = null;
+            logger.error('WhatsApp logged out. Delete .baileys_auth to scan a new QR.');
+          }
+        }
+      });
     } catch (error: any) {
-      this.initError = error?.message || 'Unknown Puppeteer initialization error';
-      logger.error('Failed to initialize WhatsApp client', error as Error);
-    } finally {
       this.isInitializing = false;
+      this.initError = error?.message || 'Failed to start WhatsApp WebSocket';
+      logger.error('WhatsApp initialization error', error as Error);
     }
   }
 
@@ -92,34 +90,39 @@ class WhatsAppService {
     return {
       isReady: this.isReady,
       qrCode: this.latestQr,
-      error: this.initError, // Exposes exact Render/Chromium crash reason
+      error: this.initError,
     };
   }
 
-  // Call this inside your controller for every request
-  public async sendMessage(phoneNumber: string, text: string): Promise<Message> {
-    if (!this.isReady) {
-      throw new Error('WhatsApp client is not ready yet. Please scan the QR code on the server.');
+  public async sendMessage(phoneNumber: string, text: string) {
+    if (!this.isReady || !this.sock) {
+      throw new Error('WhatsApp client is not ready yet. Please scan the QR code.');
     }
 
-    // Format number: remove '+', spaces, or dashes, and append '@c.us'
-    // Note: Ensure country code is included (e.g., '919876543210' for India)
+    // Format number: digits only + '@s.whatsapp.net' (Baileys JID format)
     const sanitizedNumber = phoneNumber.replace(/\D/g, '');
-    const chatId = `${sanitizedNumber}@c.us`;
+    const jid = `${sanitizedNumber}@s.whatsapp.net`;
 
-    // Verify number is registered on WhatsApp before sending
-    const isRegistered = await this.client.isRegisteredUser(chatId);
-    if (!isRegistered) {
+    // Verify number exists on WhatsApp
+    const results = await this.sock.onWhatsApp(jid);
+    const exists = results && results.length > 0 && results[0]?.exists;
+    if (!exists) {
       throw new Error(`The phone number ${phoneNumber} is not registered on WhatsApp.`);
     }
 
-    return await this.client.sendMessage(chatId, text);
+    const sentMsg = await this.sock.sendMessage(jid, { text });
+    return {
+      id: { _serialized: sentMsg?.key?.id || '' },
+      timestamp: Math.floor(Date.now() / 1000),
+    };
   }
 
   public async destroy(): Promise<void> {
-    await this.client.destroy();
+    if (this.sock) {
+      this.sock.end(undefined);
+      this.sock = null;
+    }
   }
 }
 
-// Export a single shared instance (Singleton)
 export const whatsappService = new WhatsAppService();
