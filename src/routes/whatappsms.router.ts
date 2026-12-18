@@ -187,7 +187,7 @@ router.post(
 );
 */
 router.post(
-  '/service//send-servcice-whatsappweb-with-attachment',
+  '/service/send-service-whatsappweb-with-attachment',
   formidableMiddleware(formidableOptions) as unknown as RequestHandler,
   sendWithAttachmentHandler,
 );
