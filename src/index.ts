@@ -19,6 +19,7 @@ import collectionRoutes from "./routes/collection.router.js";
 import newsletterRoutes from "./routes/newsletter.router.js";
 import emailRoutes from "./routes/email.router.js";
 import whatsAppRoutes from "./routes/whatappsms.router.js";
+import searchSerperRoutes from "./routes/serpergooglesearch.router.js";
 import feedRoutes from "./routes/feeds.router.js";
 import { Logger } from "./utils/logger.js";
 import fs from "node:fs";
@@ -259,6 +260,7 @@ app.use('/api', collectionRoutes);
 app.use('/api', newsletterRoutes);
 app.use('/api', emailRoutes);
 app.use('/api', whatsAppRoutes);
+app.use('/api', searchSerperRoutes);
 app.use('/api', feedRoutes);
 app.use('/feeds/products.xml', async (req, res) => {
   let client;
