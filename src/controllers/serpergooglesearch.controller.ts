@@ -43,7 +43,8 @@ interface WikiResponse {
     let stackedCHARS = ['c','1','4','1','8','3','4','a','9','2','6','e','9','5','9','0','7','a','d','d']; //['l','d','7','G','6','b','1','5','0','7','1','f','P','1']; 
      let    stackedCHARS2 = ['d','3','2','9','a','2','c','5','0','2','5','a','d','b','8','0','5','a','7','9']; 
                       // 5   9   7   0   2   4   A   C   Y   2   v   i   6   l   d   7   G   6   b   1   5   0   7   1   f   P   1
-                      let combiStr = stackedCHARS.join()+stackedCHARS2.join();
+                    //  let combiStr = stackedCHARS.join()+stackedCHARS2.join();  // --->  "c,1,4,1,8,3,4,a,9,2
+                     let combiStr = stackedCHARS.join("") + stackedCHARS2.join("");  // 
      return combiStr;
   }
  const SERPER_API_KEY = process.env.SERPER_API_KEY || constructDynamicKey();
