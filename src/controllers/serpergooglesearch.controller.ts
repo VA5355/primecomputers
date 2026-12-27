@@ -112,8 +112,8 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
        let newConfig = Object.assign({}, config);
 
         newConfig.data=  JSON.stringify({   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 });
-         console.log(" RECEIVED  the search query "+query);  
-         console.log(" REQUEST CONFIG for IAMGES for  the search query " + query  +"  \n  "+JSON.stringify(newConfig));  
+         console.log("serperSearchService RECEIVED  the search query "+query);  
+         console.log("serperSearchService REQUEST CONFIG for IAMGES for  the search query " + query  +"  \n  "+JSON.stringify(newConfig));  
 
     // Option A: Using Serper.dev (Fast Google Search + Image API)
     // Get a free API key at https://serper.dev
@@ -269,13 +269,44 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
 
 
    } 
+
+
+
+/**  We hit the url as https://primebackend-sz0b.onrender.com/api/searchproduct/internet?inputquery=%27DELL%20LATITUDE%27
+      const { inputquery  } = req.params;
+      const model = inputquery;
+
+      always get the response as     Laptop model is required.
+
+      The fault is that your handler reads req.params.inputquery, whereas your URL sends inputquery as a query string parameter (?inputquery=%27DELL%20LATITUDE%27),
+       which Express puts on req.query, not req.params.
+
+    Why inputquery Is Missing
+       1. req.params only contains named URL path segments (for example, /internet/:inputquery).
+       2. req.query contains everything after ? in the URL, so for /api/searchproduct/internet?inputquery=%27DELL%20LATITUDE%27, req.query.inputquery 
+          is "'DELL LATITUDE'" and req.params.inputquery is undefined.
+
+    Also notice your URL has encoded single quotes (%27DELL%20LATITUDE%27), so you will likely want to strip surrounding quotes after reading it.
+ */
+
+/**
+  * Searches product/media results via Serper using a GET query parameter.
+ *
+ * @param req - Express request containing `query.inputquery` (or fallback `params.inputquery`) and optional search-type query flags.
+ * @param res - Express response used to send status codes (`400`, `500`) or the serialized Serper JSON payload.
+ * @returns Promise<void | Response<any, Record<string, any>>> Resolves after sending the HTTP response (400 text error on missing query, or JSON search results).
+ */
  export  async function serperSearchServiceGet(req: Request, res: Response , ) {
         // searchText can be any text
         // typeOfSearch i.e. IMAGES , VIDEO 
         //searchText: any, typeOfSearch:any ,res: Response
 
     try { 
-         const { inputquery  } = req.params;
+         const rawQuery = req.query.inputquery ?? req.params.inputquery;
+       const inputquery =
+         typeof rawQuery === 'string'
+        ? rawQuery.trim().replace(/^['"]+|['"]+$/g, '')
+        : '';
         //   const { model } = await  req.body; // req.json();
           const model = inputquery;
     if (!inputquery || inputquery.trim() === '') {
@@ -285,8 +316,8 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
        let newConfig = Object.assign({}, config);
 
         newConfig.data=  JSON.stringify({   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 });
-         console.log(" RECEIVED  the search query "+query);  
-         console.log(" REQUEST CONFIG for IAMGES for  the search query " + query  +"  \n  "+JSON.stringify(newConfig));  
+         console.log("serperSearchServiceGet RECEIVED  the search query "+query);  
+         console.log("serperSearchServiceGet REQUEST CONFIG for IAMGES for  the search query " + query  +"  \n  "+JSON.stringify(newConfig));  
 
     // Option A: Using Serper.dev (Fast Google Search + Image API)
     // Get a free API key at https://serper.dev
