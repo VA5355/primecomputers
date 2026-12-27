@@ -271,7 +271,25 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
 
    } 
 
+async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig: any) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'X-API-KEY': SERPER_API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
 
+    if (!res.ok) throw new Error(`Fetch HTTP ${res.status}`);
+    return await res.json(); // Returns parsed JSON object
+  } catch (fetchErr) {
+    console.warn(`Fetch failed for ${url}, falling back to makeRequest (Axios)...`);
+    const axiosRes = await makeRequest(axiosConfig);
+    return axiosRes.data; // Also returns parsed JSON object
+  }
+}
 
 /**  We hit the url as https://primebackend-sz0b.onrender.com/api/searchproduct/internet?inputquery=%27DELL%20LATITUDE%27
       const { inputquery  } = req.params;
@@ -323,20 +341,41 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
     // Option A: Using Serper.dev (Fast Google Search + Image API)
     // Get a free API key at https://serper.dev
    // Recommended: store in .env;
-
-    if (SERPER_API_KEY) {
-      const [searchRes, imageRes] = await Promise.all([
-          // 'https://serper.dev
-        fetch('https://google.serper.dev/search', {
-          method: 'POST',
+      const searchConfig = {
+          method: 'post',
+          maxBodyLength: Infinity,
+          url: 'https://google.serper.dev/search',
           headers: {
             'X-API-KEY': SERPER_API_KEY,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ q: query, "gl": "in" ,  num: 2 }),
-        }),
-        makeRequest(config),
-        /*fetch('https://serper.dev', {
+          data: JSON.stringify({ q: query, gl: 'in', num: 2 }),
+        };
+
+        const imageConfig = {
+          method: 'post',
+          maxBodyLength: Infinity,
+          url: 'https://google.serper.dev/images',
+          headers: {
+            'X-API-KEY': SERPER_API_KEY,
+            'Content-Type': 'application/json',
+          },
+          data: JSON.stringify({ q: query, gl: 'in', num: 5 }),
+        };
+
+      const wikiConfig = {
+        method: 'get',
+        url: `https://wikipedia.org{encodeURIComponent(query)}`,
+        headers: {
+          // Required so Wikimedia does not block Render.com IP addresses
+          'User-Agent': 'PrimeBackendLaptopFinder/1.0 (https://onrender.com; support@yourdomain.com)',
+          'Accept': 'application/json',
+        },
+      };
+    if (SERPER_API_KEY) { 
+      
+      
+      /*fetch('https://serper.dev', {
           method: 'POST',
           headers: {
             'X-API-KEY': SERPER_API_KEY,
@@ -352,10 +391,27 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
           },
           body: JSON.stringify({ q: `${model} laptop transparent OR white background`, num: 1 }),
         }),*/
+    /*  const [searchRes, imageRes] = await Promise.all([
+          // 'https://serper.dev
+        fetch('https://google.serper.dev/search', {
+          method: 'POST',
+          headers: {
+            'X-API-KEY': SERPER_API_KEY,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ q: query, "gl": "in" ,  num: 2 }),
+        }),
+        makeRequest(config),
+     
+      ]); */ 
+      // Usage: Both return the exact same parsed JSON structure
+      const [searchData, imageData] = await Promise.all([
+        fetchWithAxiosFallback('https://google.serper.dev/search', { q: query, gl: 'in', num: 2 }, searchConfig),
+        fetchWithAxiosFallback('https://google.serper.dev/images', { q: query, gl: 'in', num: 5 }, imageConfig),
       ]);
 
-      const searchData = await searchRes.json();
-      const imageData = await imageRes.json();
+     // const searchData = await searchRes.json();
+     // const imageData = await imageRes.json();
 
       const description =
         searchData.knowledgeGraph?.description ||
