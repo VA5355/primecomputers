@@ -109,7 +109,7 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
     if (!model || model.trim() === '') {
       return  res.status(400).send("Laptop model is required.");  // NextResponse.json({ error: 'Laptop model is required' }, { status: 400 });
     }
-        const query = `${model} laptop specs`;
+        const query = `${model}`;
        let newConfig = Object.assign({}, config);
 
         newConfig.data=  JSON.stringify({   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 });
@@ -331,7 +331,7 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
     if (!inputquery || inputquery.trim() === '') {
       return  res.status(400).send("Laptop model is required.");  // NextResponse.json({ error: 'Laptop model is required' }, { status: 400 });
     }
-        const query = `${inputquery} laptop specs`;
+        const query = `${inputquery}`;
        let newConfig = Object.assign({}, config);
 
         newConfig.data=  JSON.stringify({   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 });
