@@ -273,14 +273,35 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
 
 async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig: any) {
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'X-API-KEY': SERPER_API_KEY,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+
+      const requestInit: RequestInit = {
+              method: 'POST',
+              headers: {
+                'X-API-KEY': SERPER_API_KEY,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(payload),
+            };
+        const req = new Request(url, requestInit);
+        console.log('fetchWithAxiosFallback constructed Request Outgoing POST:' );    
+        console.log('Outgoing POST:', {
+          method: req.method,
+          url: req.url,
+          headers: {
+            'Content-Type': req.headers.get('Content-Type'),
+            'X-API-KEY': req.headers.get('X-API-KEY') ? '***REDACTED***' : null,
+          },
+          body: requestInit.body, // exact JSON string being transmitted
+        });      
+    const res = await fetch(req);
+    // const res = await fetch(url, {
+    //   method: 'POST',
+    //   headers: {
+    //     'X-API-KEY': SERPER_API_KEY,
+    //     'Content-Type': 'application/json',
+    //   },
+    //   body: JSON.stringify(payload),
+    // });
 
     if (!res.ok) throw new Error(`Fetch HTTP ${res.status}`);
     return await res.json(); // Returns parsed JSON object
@@ -349,7 +370,7 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
             'X-API-KEY': SERPER_API_KEY,
             'Content-Type': 'application/json',
           },
-          data: JSON.stringify({ q: query, gl: 'in', num: 2 }),
+          data: JSON.stringify({   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 }),  /// { q: query, gl: 'in', num: 2 }
         };
 
         const imageConfig = {
@@ -360,7 +381,7 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
             'X-API-KEY': SERPER_API_KEY,
             'Content-Type': 'application/json',
           },
-          data: JSON.stringify({ q: query, gl: 'in', num: 5 }),
+          data: JSON.stringify({  "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 5 }),  // { q: query, gl: 'in', num: 5 }
         };
 
       const wikiConfig = {
@@ -406,8 +427,9 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
       ]); */ 
       // Usage: Both return the exact same parsed JSON structure
       const [searchData, imageData] = await Promise.all([
-        fetchWithAxiosFallback('https://google.serper.dev/search', { q: query, gl: 'in', num: 2 }, searchConfig),
-        fetchWithAxiosFallback('https://google.serper.dev/images', { q: query, gl: 'in', num: 5 }, imageConfig),
+       // fetchWithAxiosFallback('https://google.serper.dev/search', { q: query, gl: 'in', num: 2 }, searchConfig),
+        fetchWithAxiosFallback('https://google.serper.dev/search', {   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 }, searchConfig),
+        fetchWithAxiosFallback('https://google.serper.dev/images', { q: query, gl: 'in',  "type": "images",    "engine": "google",   num: 5 }, imageConfig),
       ]);
 
      // const searchData = await searchRes.json();
