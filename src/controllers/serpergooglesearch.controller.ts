@@ -82,7 +82,8 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
               console.log(JSON.stringify(response.data));
        } 
        else {
-        console.log(" cacheRquestData conatains the search query "+currentConfig.data.q);
+          // if (currentConfig.data !== undefined )
+           console.log(" cacheRquestData conatains the search query "+currentConfig.data );
            console.log(" cacheResponseData  sending  "+cacheResponseData.data );
            if(cacheResponseData.data ===undefined){
              const jsonPath = path.join(__dirname, 'cacheResponse.json');
@@ -379,7 +380,7 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
             'X-API-KEY': SERPER_API_KEY,
             'Content-Type': 'application/json',
           },
-          data: JSON.stringify({   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 }),  /// { q: query, gl: 'in', num: 2 }
+          data: JSON.stringify({ q: query, gl: 'in', num: 2 }),  ///   {   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 }
         };
 
         const imageConfig = {
@@ -390,7 +391,7 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
             'X-API-KEY': SERPER_API_KEY,
             'Content-Type': 'application/json',
           },
-          data: JSON.stringify({  "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 5 }),  // { q: query, gl: 'in', num: 5 }
+          data: JSON.stringify({  "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 5 }),  // { q: query, gl: 'in', num: 5 }  {  "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 5 }
         };
 
       const wikiConfig = {
@@ -444,15 +445,7 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
      // const searchData = await searchRes.json();
      // const imageData = await imageRes.json();
 
-      const description =
-        searchData.knowledgeGraph?.description ||
-        searchData.organic?.[0]?.snippet ||
-        `Specifications and overview for ${model}.`;
-
-      const imageUrl =
-        imageData.images?.[0]?.imageUrl ||
-        'https://unsplash.com';
-
+     
       // CHECK API data avaialbe or else wikis data requested 
        if(searchData !==undefined && ( searchData.knowledgeGraph !== undefined || searchData.organic?.[0]?.snippet  !==undefined) 
            &&   (imageData !==undefined  && ( imageData.images  !== undefined  &&  imageData.images.length > 0))) {
@@ -462,6 +455,28 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
        else {
            console.log(" Either description or images partly exisits fot  the search query "+query);
        }
+
+              // 2. Safely extract description and image using optional chaining (?.)
+      const description =
+        searchData?.knowledgeGraph?.description ||
+        searchData?.organic?.[0]?.snippet ||
+        `Specifications and overview for ${model}.`;
+
+      const imageUrl =
+        imageData?.images?.[0]?.imageUrl ||
+        searchData?.knowledgeGraph?.imageUrl ||
+        'https://placehold.co';
+
+      // 3. Safe availability check
+      if (
+        (searchData?.knowledgeGraph || searchData?.organic?.[0]?.snippet) &&
+        imageData?.images?.length > 0
+      ) {
+        console.log('DATA exists for the search query ' + query);
+      } else {
+        console.log('Either description or images partly exists for the search query ' + query);
+      }
+
        return  res.status(201).json({   model,
         image: imageUrl,
         description,});
