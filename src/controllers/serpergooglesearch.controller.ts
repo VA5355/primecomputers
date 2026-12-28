@@ -72,16 +72,24 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
     
     if(currentConfig.data !== config.data)
     { 
-       if( cacheRquestData.q !==undefined && cacheRquestData.q !==null &&  cacheRquestData.q !== currentConfig.data.q) { 
-           console.log(" new search query "+currentConfig.data.q);
-             const response = await axios.request(config);
+       if( cacheRquestData !==undefined && cacheRquestData  !==null &&  cacheRquestData  !== currentConfig.data ) { 
+          console.log(" makeRequest : axios request being constructed  " );
+           console.log(" new search query "+currentConfig.data );
+             const response = await axios.request(currentConfig);
               cacheRquestData = currentConfig.data;
-            cacheResponseData = response.data;
+              config.data = currentConfig.data;
+             cacheResponseData = response.data;
               console.log(JSON.stringify(response.data));
        } 
        else {
         console.log(" cacheRquestData conatains the search query "+currentConfig.data.q);
            console.log(" cacheResponseData  sending  "+cacheResponseData.data );
+           if(cacheResponseData.data ===undefined){
+             const jsonPath = path.join(__dirname, 'cacheResponse.json');
+                if (fs.existsSync(jsonPath)) {
+                  cacheResponseData = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
+                }
+           }
        }
     }
   //  const response = await axios.request(config);
@@ -307,6 +315,7 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
     return await res.json(); // Returns parsed JSON object
   } catch (fetchErr) {
     console.warn(`Fetch failed for ${url}, falling back to makeRequest (Axios)...`);
+    cacheRquestData = config.data;
     const axiosRes = await makeRequest(axiosConfig);
     return axiosRes.data; // Also returns parsed JSON object
   }
