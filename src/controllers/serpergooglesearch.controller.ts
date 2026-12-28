@@ -67,7 +67,7 @@ let config = {
 };
 let cacheResponseData :any ={};
 let cacheRquestData :any ={};
-async function makeRequest(currentConfig :any ):Promise<any>  {
+async function makeRequest(currentConfig :any )  {
   try {
     
     if(currentConfig.data !== config.data)
@@ -87,8 +87,12 @@ async function makeRequest(currentConfig :any ):Promise<any>  {
            console.log(" cacheResponseData  sending  "+cacheResponseData.data );
            if(cacheResponseData.data ===undefined){
              const jsonPath = path.join(__dirname, 'cacheResponse.json');
+             const jsonPathW = path.join(__dirname, 'cacheResponseImages.json');    
                 if (fs.existsSync(jsonPath)) {
                   cacheResponseData = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
+                }
+                else if (jsonPathW){
+                    cacheResponseData = JSON.parse(fs.readFileSync(jsonPathW, 'utf-8'));
                 }
            }
        }
@@ -436,50 +440,71 @@ async function fetchWithAxiosFallback(url: string, payload: object, axiosConfig:
      
       ]); */ 
       // Usage: Both return the exact same parsed JSON structure
-      const [searchData, imageData] = await Promise.all([
-       // fetchWithAxiosFallback('https://google.serper.dev/search', { q: query, gl: 'in', num: 2 }, searchConfig),
-        fetchWithAxiosFallback('https://google.serper.dev/search', {   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 }, searchConfig),
-        fetchWithAxiosFallback('https://google.serper.dev/images', { q: query, gl: 'in',  "type": "images",    "engine": "google",   num: 5 }, imageConfig),
-      ]);
+      // const [searchData, imageData] = await Promise.all([
+      //  // fetchWithAxiosFallback('https://google.serper.dev/search', { q: query, gl: 'in', num: 2 }, searchConfig),
+      //   fetchWithAxiosFallback('https://google.serper.dev/search', {   "q": query ,  "gl": "in",    "type": "images",    "engine": "google",    "num": 10 }, searchConfig),
+      //   fetchWithAxiosFallback('https://google.serper.dev/images', { q: query, gl: 'in',  "type": "images",    "engine": "google",   num: 5 }, imageConfig),
+      // ]);
+      const imageRes = await  makeRequest(imageConfig);
 
+     const rawImages = Array.isArray(imageRes?.images) ? imageRes.images : []; 
      // const searchData = await searchRes.json();
      // const imageData = await imageRes.json();
-
-     
+        if (rawImages.length === 0) {
+          return res.status(404).json({
+            query,
+            items: [],
+            message: `No images found for ${query}`,
+          });
+        }
+     // Transform each entry into { id, image, title, description }
+      const formattedItems = rawImages.map((entry: any, index: number) => ({
+        id: `${Date.now()}-${entry.position ?? index + 1}`,
+        image: entry.imageUrl || entry.thumbnailUrl || '',
+        title: entry.title || `${query} - Option ${index + 1}`,
+        description:
+          entry.description ||
+          `Source: ${entry.source || entry.domain || 'Web'} — Verified product view for ${query}.`,
+      }));
       // CHECK API data avaialbe or else wikis data requested 
-       if(searchData !==undefined && ( searchData.knowledgeGraph !== undefined || searchData.organic?.[0]?.snippet  !==undefined) 
-           &&   (imageData !==undefined  && ( imageData.images  !== undefined  &&  imageData.images.length > 0))) {
+      //  if(searchData !==undefined && ( searchData.knowledgeGraph !== undefined || searchData.organic?.[0]?.snippet  !==undefined) 
+      //      &&   (imageData !==undefined  && ( imageData.images  !== undefined  &&  imageData.images.length > 0))) {
 
-             console.log(" DATA exisits fot  the search query "+query);
-       }
-       else {
-           console.log(" Either description or images partly exisits fot  the search query "+query);
-       }
+      //        console.log(" DATA exisits fot  the search query "+query);
+      //  }
+      //  else {
+      //      console.log(" Either description or images partly exisits fot  the search query "+query);
+      //  }
 
-              // 2. Safely extract description and image using optional chaining (?.)
-      const description =
-        searchData?.knowledgeGraph?.description ||
-        searchData?.organic?.[0]?.snippet ||
-        `Specifications and overview for ${model}.`;
+      //         // 2. Safely extract description and image using optional chaining (?.)
+      // const description =
+      //   searchData?.knowledgeGraph?.description ||
+      //   searchData?.organic?.[0]?.snippet ||
+      //   `Specifications and overview for ${model}.`;
+        const description =`Specifications and overview for ${model}.`;
 
-      const imageUrl =
-        imageData?.images?.[0]?.imageUrl ||
-        searchData?.knowledgeGraph?.imageUrl ||
-        'https://placehold.co';
+      // const imageUrl =
+      //   imageData?.images?.[0]?.imageUrl ||
+      //   searchData?.knowledgeGraph?.imageUrl ||
+      //   'https://placehold.co';
 
       // 3. Safe availability check
-      if (
-        (searchData?.knowledgeGraph || searchData?.organic?.[0]?.snippet) &&
-        imageData?.images?.length > 0
-      ) {
-        console.log('DATA exists for the search query ' + query);
-      } else {
-        console.log('Either description or images partly exists for the search query ' + query);
-      }
-
-       return  res.status(201).json({   model,
-        image: imageUrl,
-        description,});
+      // if (
+      //   (searchData?.knowledgeGraph || searchData?.organic?.[0]?.snippet) &&
+      //   imageData?.images?.length > 0
+      // ) {
+      //   console.log('DATA exists for the search query ' + query);
+      // } else {
+      //   console.log('Either description or images partly exists for the search query ' + query);
+      // }
+      return res.status(200).json({
+        query,
+        count: formattedItems.length,
+        items: formattedItems,
+      });
+      //  return  res.status(201).json({   model,
+      //   image: imageUrl,
+      //   description,});
     
       
       /*NextResponse.json({
